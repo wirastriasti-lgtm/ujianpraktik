@@ -160,8 +160,17 @@ function adaKet(jaw,ketKunci){
 const NILAI_KET_KURANG=50;
 const SAT_WAKTU={tahun:"tahun",thn:"tahun",th:"tahun",bulan:"bulan",bln:"bulan",hari:"hari"};
 function jangka(s){const m=String(s||"").toLowerCase().match(/(\d+)\s*(tahun|thn|th|bulan|bln|hari)\b/);return m?Number(m[1])+" "+SAT_WAKTU[m[2]]:null}
+// Retensi berbentuk kondisi tanpa angka (mis. "selama berlaku" untuk SOP/pedoman): inti = kata kondisinya.
+const KATA_KONDISI=new Set(["selama","sepanjang","sampai","hingga","masih","tidak","lagi","dan","yang","atau","di"]);
+function retKondisi(s){return String(s||"").trim()!==""&&!jangka(s)&&!/\d/.test(String(s))}
 function nilaiRetensi(j,k){ // inti = jangka waktu; unsur = keterangan syarat (mis. "setelah SK ditetapkan")
   if(!String(j||"").trim())return[20,"tidak membuat"];
+  if(retKondisi(k)){
+    if(/\d/.test(String(j)))return[20,"kunci berupa kondisi ("+String(k).trim()+"), jawaban memuat jangka waktu"];
+    const inti=tokens(k).filter(w=>!KATA_KONDISI.has(w)),J=tokens(j);
+    const ok=inti.length?inti.every(w=>J.some(x=>mirip(w,x))):true;
+    return ok?[100,"benar (retensi kondisi)"]:[20,"kondisi berbeda (kunci "+String(k).trim()+")"];
+  }
   const jk=jangka(k),jj=jangka(j);
   if(jk&&jj!==jk)return[20,"jangka waktu salah (kunci "+jk+")"];
   const ketK=String(k).replace(/(\d+)\s*(tahun|thn|th|bulan|bln|hari)\b/i,"");

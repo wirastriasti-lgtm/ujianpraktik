@@ -326,8 +326,10 @@ function validasiKunci(m){
       else if(!/\d+\s*item/i.test(k.jumlah))W.push(t+"jumlah tidak memuat 'item' — penilaian fisik T memakai 3 item");
       if(!tingkatSKKA(k.skka))E.push(t+"SKKA \""+(k.skka||"kosong")+"\" tidak dikenali (Biasa/Terbuka, Terbatas, Rahasia, Sangat Rahasia)");
       if(j!=="terampil"){
-        if(!jangka(k.aktif))E.push(t+"retensi aktif \""+(k.aktif||"kosong")+"\" tidak memuat angka + tahun/bulan");
-        if(!jangka(k.inaktif))E.push(t+"retensi inaktif \""+(k.inaktif||"kosong")+"\" tidak memuat angka + tahun/bulan");
+        [["aktif",k.aktif],["inaktif",k.inaktif]].forEach(([n,v])=>{
+          if(!String(v||"").trim())E.push(t+"retensi "+n+" kosong");
+          else if(!jangka(v)&&/\d/.test(String(v)))E.push(t+"retensi "+n+" \""+v+"\" tidak memuat angka + tahun/bulan yang terbaca");
+          else if(retKondisi(v))W.push(t+"retensi "+n+" berupa kondisi (\""+String(v).trim()+"\") — jawaban benar bila menyebut kondisi yang sama tanpa angka (mis. selama/sampai … berlaku); jawaban berangka dinilai 20");});
         if(!jenisNasib(k.nasib))E.push(t+"nasib akhir \""+(k.nasib||"kosong")+"\" tidak dikenali (Musnah / Permanen / Dinilai kembali)");
       }
       if(j==="muda")["pindah","musnah","serah"].forEach(u=>{const v=String(k[u]||"").trim();if(v&&!YA_RE.test(v)&&!TIDAK_RE.test(v))E.push(t+"usul "+u+" \""+v+"\" harus Ya/Tidak atau kosong")});

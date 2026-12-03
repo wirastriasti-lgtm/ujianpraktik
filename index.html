@@ -862,8 +862,17 @@ function adaKet(jaw,ketKunci){
 const NILAI_KET_KURANG=50;
 const SAT_WAKTU={tahun:"tahun",thn:"tahun",th:"tahun",bulan:"bulan",bln:"bulan",hari:"hari"};
 function jangka(s){const m=String(s||"").toLowerCase().match(/(\d+)\s*(tahun|thn|th|bulan|bln|hari)\b/);return m?Number(m[1])+" "+SAT_WAKTU[m[2]]:null}
+// Retensi berbentuk kondisi tanpa angka (mis. "selama berlaku" untuk SOP/pedoman): inti = kata kondisinya.
+const KATA_KONDISI=new Set(["selama","sepanjang","sampai","hingga","masih","tidak","lagi","dan","yang","atau","di"]);
+function retKondisi(s){return String(s||"").trim()!==""&&!jangka(s)&&!/\d/.test(String(s))}
 function nilaiRetensi(j,k){ // inti = jangka waktu; unsur = keterangan syarat (mis. "setelah SK ditetapkan")
   if(!String(j||"").trim())return[20,"tidak membuat"];
+  if(retKondisi(k)){
+    if(/\d/.test(String(j)))return[20,"kunci berupa kondisi ("+String(k).trim()+"), jawaban memuat jangka waktu"];
+    const inti=tokens(k).filter(w=>!KATA_KONDISI.has(w)),J=tokens(j);
+    const ok=inti.length?inti.every(w=>J.some(x=>mirip(w,x))):true;
+    return ok?[100,"benar (retensi kondisi)"]:[20,"kondisi berbeda (kunci "+String(k).trim()+")"];
+  }
   const jk=jangka(k),jj=jangka(j);
   if(jk&&jj!==jk)return[20,"jangka waktu salah (kunci "+jk+")"];
   const ketK=String(k).replace(/(\d+)\s*(tahun|thn|th|bulan|bln|hari)\b/i,"");
@@ -1023,7 +1032,7 @@ const RULES_TXT=[
  "<b>Y Uraian Informasi Berkas</b>: dinilai per unsur pola kalimat uraian berkas (mirip SPOK), tidak bergantung pada benar/salahnya kode klasifikasi. <b>Pembeda</b> = kata inti yang membedakan berkas (mis. 'kebutuhan' pada berkas rekomendasi kebutuhan JFA): tidak ada atau diganti → 20 (melenceng), walaupun subjeknya benar. Bila pembeda ada, mulai dari 100 lalu dikurangi untuk tiap unsur yang kurang: <b>kegiatan</b> (rekomendasi, permohonan, usulan, penghargaan, …) −10, <b>objek</b> −10, <b>subjek</b>/lokasi kurang sebagian −10 atau hilang −20; paling rendah 60. Kata pelengkap (berkas, tentang, di lingkungan, bidang) tidak dinilai. Sinonim & singkatan (PKL, JFA, Kemenko, Polhukam, SDMKS, Jatim, Kab., Prov.) dan kata tambahan yang tidak salah (mis. 'formasi') tidak mengurangi nilai; salah ketik 1 huruf ditoleransi.",
  "<b>Z Jumlah</b>: 100 jika jawaban sama dengan kunci kolom F, atau memilih satuan yang ada di kunci (mis. 1 folder, 3 item, 1 berkas — boleh satu atau beberapa); 20 jika ada satu saja angka/satuan yang tidak sesuai kunci (mis. 2 item, 3 lembar), atau tidak membuat.",
  "<b>AB SKKA</b> (tanpa notes): dibandingkan per tingkat (Sangat Rahasia, Rahasia, Terbatas, Biasa/Terbuka); 100 tingkat sama; 20 salah/tidak membuat.",
- "<b>AC/AD Retensi aktif/inaktif</b>: inti = jangka waktu (angka + tahun/bulan) harus sama dengan kunci, salah atau tidak membuat → 20. Bila kunci memuat keterangan syarat (mis. 'setelah SK ditetapkan'): keterangan ada → 100, ditulis singkat atau lengkap nilainya sama (mis. '1 thn stlh SK' = '1 Tahun setelah SK Ditetapkan'); keterangan tidak ada → 50 (mengikuti form penilaian manual).",
+ "<b>AC/AD Retensi aktif/inaktif</b>: inti = jangka waktu (angka + tahun/bulan) harus sama dengan kunci, salah atau tidak membuat → 20. Bila kunci memuat keterangan syarat (mis. 'setelah SK ditetapkan'): keterangan ada → 100, ditulis singkat atau lengkap nilainya sama (mis. '1 thn stlh SK' = '1 Tahun setelah SK Ditetapkan'); keterangan tidak ada → 50 (mengikuti form penilaian manual). Bila retensi kunci berupa kondisi tanpa angka (mis. 'selama berlaku' untuk SOP): jawaban yang menyebut kondisi sama tanpa angka (selama/sepanjang/sampai … berlaku) → 100; jawaban berangka atau kondisi lain → 20.",
  "<b>AE Nasib akhir</b>: inti = jenis nasib akhir (musnah / permanen / dinilai kembali; 'diserahkan' = permanen) harus sesuai kunci, salah atau tidak membuat → 20. Bila kunci memuat pengecualian ('kecuali …'): pengecualian ada → 100, ditulis singkat atau lengkap nilainya sama (mis. 'Musnah kecuali SK' = 'Musnah, kecuali SK masuk berkas perseorangan'); pengecualian tidak ada → 50 (mengikuti form penilaian manual).",
  "<b>AH/AI/AJ Usul pindah/musnah/serah</b> (Ahli Muda): usul yang <b>tidak berlaku</b> untuk suatu berkas otomatis 100 (mis. nasib akhir musnah → usul serah 100; nasib akhir permanen → usul musnah 100), kecuali peserta keliru mencantumkannya → 20. Usul yang berlaku: tidak dicantumkan atau sheet tidak dibuat → 20; dicantumkan → isi barisnya dicek dan dirata-rata (pindah = tahun, jumlah · musnah = tahun, jumlah, retensi aktif/inaktif, nasib akhir · serah = tahun, jumlah, nasib akhir). Uraian dan SKKA tidak dinilai ulang di daftar usul. Kunci: semua berkas usul pindah; nasib akhir 'Musnah…' → usul musnah; 'Permanen' → usul serah (kolom K–M master/template dipakai bila diisi).",
  "<b>Koreksi penilai</b>: nilai otomatis bisa dikoreksi per sel di menu Rincian per berkas (wajib dengan alasan). Nilai koreksi menggantikan nilai otomatis dalam perhitungan DA dan tercatat di Excel (kolom Koreksi Penilai: nilai otomatis → koreksi, alasan, penilai).",
@@ -1638,8 +1647,10 @@ function validasiKunci(m){
       else if(!/\d+\s*item/i.test(k.jumlah))W.push(t+"jumlah tidak memuat 'item' — penilaian fisik T memakai 3 item");
       if(!tingkatSKKA(k.skka))E.push(t+"SKKA \""+(k.skka||"kosong")+"\" tidak dikenali (Biasa/Terbuka, Terbatas, Rahasia, Sangat Rahasia)");
       if(j!=="terampil"){
-        if(!jangka(k.aktif))E.push(t+"retensi aktif \""+(k.aktif||"kosong")+"\" tidak memuat angka + tahun/bulan");
-        if(!jangka(k.inaktif))E.push(t+"retensi inaktif \""+(k.inaktif||"kosong")+"\" tidak memuat angka + tahun/bulan");
+        [["aktif",k.aktif],["inaktif",k.inaktif]].forEach(([n,v])=>{
+          if(!String(v||"").trim())E.push(t+"retensi "+n+" kosong");
+          else if(!jangka(v)&&/\d/.test(String(v)))E.push(t+"retensi "+n+" \""+v+"\" tidak memuat angka + tahun/bulan yang terbaca");
+          else if(retKondisi(v))W.push(t+"retensi "+n+" berupa kondisi (\""+String(v).trim()+"\") — jawaban benar bila menyebut kondisi yang sama tanpa angka (mis. selama/sampai … berlaku); jawaban berangka dinilai 20");});
         if(!jenisNasib(k.nasib))E.push(t+"nasib akhir \""+(k.nasib||"kosong")+"\" tidak dikenali (Musnah / Permanen / Dinilai kembali)");
       }
       if(j==="muda")["pindah","musnah","serah"].forEach(u=>{const v=String(k[u]||"").trim();if(v&&!YA_RE.test(v)&&!TIDAK_RE.test(v))E.push(t+"usul "+u+" \""+v+"\" harus Ya/Tidak atau kosong")});
